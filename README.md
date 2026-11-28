@@ -10,6 +10,8 @@
 - 动作样段 `segments`，字段为 `loom`（织架）、`pattern`（物料纹样）、`right_rate`（右脚频次）、`left_rate`（左脚频次）、`pause`（踏间停顿 s）、`checked`（已对拍）。模型约束位于 `backend/domain/segments_model.py`，规则位于 `segments_service.py`。
 - 判别纠混签注 `axes`，字段为 `segment`（待辨动作）、`suggestion`（判别纹样）、`confidence`（模型概率）、`holdout`（留出正确率）、`token`（计算号）。模型约束位于 `backend/domain/axes_model.py`，规则位于 `axes_service.py`。
 - 课堂示范册 `lesson_demos`，字段为 `axis`（判别依据）、`loom`（示范织架）、`lesson`（节次）、`state`（状态）。模型约束位于 `backend/domain/lesson_demos_model.py`，规则位于 `lesson_demos_service.py`。
+- 节拍组合 `beats`，字段为 `code`（组合号）、`loom`（织架）、`right_rate`（右脚频次）、`left_rate`（左脚频次）、`pause`（踏间停顿 s）、`signed`（已签认）、`revision`（签认版次）、`note`（凭据）。模型约束位于 `backend/domain/beats_model.py`，规则位于 `beats_service.py`。
+- 练法路线 `practice_runs`，字段为 `loom`、`start_beat`、`target_pattern`、`state`、`plan`（路线与判定）、`model`（开算时冻结的同架模型）、`beats`（开算时的签认组合快照）、`pending`（续跑上下文）、`completed`（已确认步数）、`explanation`。模型约束位于 `backend/domain/practice_model.py`，规则位于 `practice_service.py`，寻路算法位于 `backend/domain/learning.py`。
 
 团队为模拟的4 人工艺课堂，维护多架手摇织机的工艺教学例片。
 
@@ -55,6 +57,23 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 动作样段 | `/segments` /segments/record-segment，/segments/verify-segment | `frontend/src/pages/segments.js` |
 | 判别纠混签注 | `/axes` /axes/fit-axes，/axes/record-axis | `frontend/src/pages/axes.js` |
 | 课堂示范册 | `/lesson_demos` /lesson_demos/replace-demo，/lesson_demos/restore-demo | `frontend/src/pages/lesson_demos.js` |
+| 节拍组合签认 | `/beats` /beats/sign-beat | `frontend/src/pages/beats.js` |
+| 平纹转斜纹练法 | `/practice_runs` /practice_runs/find-route，/practice_runs/resume-route，/practice_runs/replan-route，/practice_runs/release-route，/practice_runs/confirm-step | `frontend/src/pages/practice.js` |
+
+## 练法路线
+
+复核员先签认可踩的节拍组合。找路时用同织架模型从起始节拍出发，节点是已签认的组合，相邻表示只改一边脚频或停顿，广度优先保证步数最少；判成缎纹的组合绕开，走不通时在说明里给出能落脚的组合。
+
+- 开算时把同架模型与签到组合快照冻结进练法。找路中断后「续跑」只重放这份快照，不重新拟合。
+- 「重签并发放」把重签与发放一并提交。重签按织架、组合的顺序加锁并递增版次，先办妥就会让旧练法的版次对不上而被拦下；发放先办妥则重签会停练或从当前节拍重找。
+- 开练后撤掉当前节拍即停练；撤掉后面的组合则从当前节拍照开算时的模型重找，已确认的步保留。
+- 工作台按路线顺序逐步确认，不能越过前一步；全部确认后练法标记为已完成。
+
+`backend/tests` 下以 fakeredis 和 SQLite 覆盖寻路、发放拦截、撤除停练与重找、续跑快照等场景：
+
+```sh
+cd backend && pip install fakeredis httpx pytest && python -m pytest tests -q
+```
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 LinearDiscriminantAnalysis。训练集上拟合 StandardScaler 与 LDA。按纹样分层留出 1/3，固定随机种子 24，返回二维坐标和模型分值。
 

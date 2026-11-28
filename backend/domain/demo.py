@@ -2,6 +2,15 @@ from domain.looms_model import looms
 from domain.segments_model import segments
 from domain.axes_model import axes
 from domain.lesson_demos_model import lesson_demos
+from domain.beats_model import beats
+from domain.practice_model import practice_runs
+
+
+def _beat_lattice():
+    """A signed beat grid on LM-EAST across 平纹, 斜纹 and 缎纹 regions."""
+    rows = [(right, left, pause) for right in (1.2, 1.5, 1.8, 2.1, 2.4)
+            for left in (3.2, 2.6, 2.0) for pause in (0.5, 0.6)]
+    return [(number, *point) for number, point in enumerate(rows, start=1)]
 
 FIXTURES = [
     (looms, [{'code': 'LM-EAST', 'machine': '红木二框', 'pedal_count': 4, 'mapping_signed': True},
@@ -185,4 +194,9 @@ FIXTURES = [
   'loom': 'LM-EAST',
   'lesson': '上午平纹练习',
   'state': '旧示范'}]),
+    (practice_runs, []),
+    (beats, [{'code': f'BEAT-{number:02d}', 'loom': 'LM-EAST',
+              'right_rate': right, 'left_rate': left, 'pause': pause,
+              'signed': True, 'revision': 1, 'note': '节拍组合双签'}
+             for number, right, left, pause in _beat_lattice()]),
 ]
